@@ -18,15 +18,18 @@
  */
 package com.here.platform.artifact.gradle;
 
+import com.here.account.auth.JwtClientAssertionProvider;
 import com.here.account.auth.provider.FromProperties;
 import com.here.account.http.HttpProvider;
 import com.here.account.http.apache.ApacheHttpClientProvider;
-import com.here.account.oauth2.ClientCredentialsGrantRequest;
+import com.here.account.oauth2.ClientAuthorizationRequestProvider;
 import com.here.account.oauth2.HereAccount;
 import com.here.account.oauth2.TokenEndpoint;
 import com.here.account.util.SettableSystemClock;
 import org.apache.http.client.config.RequestConfig;
 import org.apache.http.impl.client.HttpClientBuilder;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.Properties;
 
@@ -34,6 +37,8 @@ import java.util.Properties;
  * Responsible for a handling of HERE authentication
  */
 public class HereAuth {
+
+    private static final Logger LOG = LoggerFactory.getLogger(HereAuth.class);
 
     private static final int OAUTH_CONNECTION_TIMEOUT_IN_MS = 20000;
 
@@ -76,9 +81,22 @@ public class HereAuth {
      * @return token
      */
     public String getToken() {
-        TokenEndpoint tokenEndpoint = HereAccount
-            .getTokenEndpoint(createHttpProvider(), new FromProperties(new SettableSystemClock(), hereCredentials));
-        return tokenEndpoint.requestToken(new ClientCredentialsGrantRequest()).getAccessToken();
+        ClientAuthorizationRequestProvider provider = createClientAuthorizationRequestProvider(hereCredentials);
+        TokenEndpoint tokenEndpoint = HereAccount.getTokenEndpoint(createHttpProvider(), provider);
+        return tokenEndpoint.requestToken(provider.getNewAccessTokenRequest()).getAccessToken();
+    }
+
+    /**
+     * OAuth 2.1 {@code private_key_jwt} when {@code here.auth.method=private_key_jwt}, OAuth 2.0 client credentials
+     * otherwise
+     */
+    static ClientAuthorizationRequestProvider createClientAuthorizationRequestProvider(Properties properties) {
+        if (CredentialsResolver.isPrivateKeyJwt(properties)) {
+            LOG.debug("Selected OAuth 2.1 private_key_jwt authentication");
+            return new JwtClientAssertionProvider(new SettableSystemClock(), properties);
+        }
+        LOG.debug("Selected OAuth 2.0 client credentials authentication");
+        return new FromProperties(new SettableSystemClock(), properties);
     }
 
     HttpProvider createHttpProvider() {

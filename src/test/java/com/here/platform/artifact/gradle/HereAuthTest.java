@@ -27,6 +27,10 @@ import org.mockito.Mockito;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.security.KeyPairGenerator;
+import java.util.Base64;
+import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -55,12 +59,46 @@ class HereAuthTest {
     }
 
     @Test
+    public void testGetTokenWithPrivateKeyJwt() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        String pem = "-----BEGIN PRIVATE KEY-----\n"
+                + Base64.getMimeEncoder().encodeToString(generator.generateKeyPair().getPrivate().getEncoded())
+                + "\n-----END PRIVATE KEY-----\n";
+        Properties properties = new Properties();
+        properties.setProperty("here.auth.method", "private_key_jwt");
+        properties.setProperty("here.token.endpoint.url", "https://account.api.here.com/oauth2/token");
+        properties.setProperty("here.client.id", "clientId");
+        properties.setProperty("here.private.key", pem);
+        CredentialsResolver credentialsResolverMock = mock(CredentialsResolver.class);
+        Mockito.doReturn(properties).when(credentialsResolverMock).resolveCredentials();
+        hereAuth = Mockito.spy(new HereAuth(credentialsResolverMock));
+        HttpProvider httpProviderMock = mockTokenResponse();
+        Mockito.when(hereAuth.createHttpProvider()).thenReturn(httpProviderMock);
+
+        assertEquals("someToken", hereAuth.getToken());
+        Mockito
+            .verify(httpProviderMock)
+            .getRequest(any(), any(), any(),
+                Mockito
+                    .<Map<String, List<String>>>argThat(form -> form.containsKey("client_assertion")
+                            && form.containsKey("client_assertion_type") && !form.containsKey("client_secret")));
+    }
+
+    @Test
     public void testGetToken() throws HttpException, IOException {
         Mockito.when(hereCredentialsMock.getProperty(eq("here.token.endpoint.url"), any())).thenReturn("someUrl");
         Mockito.when(hereCredentialsMock.getProperty(eq("here.access.key.id"))).thenReturn("accessKey");
         Mockito.when(hereCredentialsMock.getProperty(eq("here.access.key.secret"))).thenReturn("accessKeySecret");
         Mockito.when(hereCredentialsMock.getProperty(eq("here.token.scope"))).thenReturn("scope");
         hereAuth = Mockito.spy(hereAuth);
+        HttpProvider httpProviderMock = mockTokenResponse();
+        Mockito.when(hereAuth.createHttpProvider()).thenReturn(httpProviderMock);
+        String token = hereAuth.getToken();
+        assertEquals("someToken", token);
+    }
+
+    private HttpProvider mockTokenResponse() throws HttpException, IOException {
         HttpProvider httpProviderMock = mock(HttpProvider.class);
         Mockito.when(httpProviderMock.execute(any())).thenReturn(new HttpProvider.HttpResponse() {
             @Override
@@ -80,9 +118,7 @@ class HereAuthTest {
                         .getBytes());
             }
         });
-        Mockito.when(hereAuth.createHttpProvider()).thenReturn(httpProviderMock);
-        String token = hereAuth.getToken();
-        assertEquals("someToken", token);
+        return httpProviderMock;
     }
 
 }
