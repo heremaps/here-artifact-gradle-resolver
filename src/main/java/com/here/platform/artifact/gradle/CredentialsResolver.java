@@ -18,6 +18,7 @@
  */
 package com.here.platform.artifact.gradle;
 
+import com.here.account.auth.JwtClientAssertionProvider;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -69,7 +70,9 @@ public class CredentialsResolver {
         String credentialsString = System.getenv(HERE_CREDENTIALS_STRING_ENV);
         if (properties.isEmpty() && !isEmpty(credentialsString)) {
             loadCredentialsFromString(properties, credentialsString);
-        } else {
+        }
+        // the default file is only a fallback: loading it on top would override the explicitly provided credentials
+        if (properties.isEmpty()) {
             loadCredentialsFromFile(properties, new File(System.getProperty("user.home"), HERE_CREDENTIALS_PATH));
         }
         validateCredentials(properties);
@@ -126,9 +129,18 @@ public class CredentialsResolver {
         }
     }
 
+    static boolean isPrivateKeyJwt(Properties properties) {
+        String authMethod = properties.getProperty(JwtClientAssertionProvider.AUTH_METHOD_PROPERTY);
+        return authMethod != null && JwtClientAssertionProvider.AUTH_METHOD_PRIVATE_KEY_JWT.equals(authMethod.trim());
+    }
+
     void validateCredentials(Properties properties) {
-        propertyMustExists(properties, ACCESS_KEY_ID);
-        propertyMustExists(properties, ACCESS_KEY_SECRET);
+        if (isPrivateKeyJwt(properties)) {
+            propertyMustExists(properties, JwtClientAssertionProvider.PRIVATE_KEY_PROPERTY);
+        } else {
+            propertyMustExists(properties, ACCESS_KEY_ID);
+            propertyMustExists(properties, ACCESS_KEY_SECRET);
+        }
         propertyMustExists(properties, TOKEN_ENDPOINT_URL);
         propertyMustExists(properties, CLIENT_ID);
     }

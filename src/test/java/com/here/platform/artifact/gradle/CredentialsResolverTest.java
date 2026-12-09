@@ -53,4 +53,17 @@ class CredentialsResolverTest {
         assertEquals("Credentials don't contain the property: here.token.endpoint.url", exception.getMessage());
     }
 
+    @Test
+    public void testValidatePrivateKeyJwtCredentials() {
+        Properties properties = new Properties();
+        properties.setProperty("here.auth.method", "private_key_jwt ");
+        properties.setProperty("here.token.endpoint.url", "someUrl");
+        properties.setProperty("here.client.id", "clientId");
+        RuntimeException exception =
+                assertThrows(RuntimeException.class, () -> credentialsResolver.validateCredentials(properties));
+        assertEquals("Credentials don't contain the property: here.private.key", exception.getMessage());
+        properties.setProperty("here.private.key", "/path/to/key.pem");
+        credentialsResolver.validateCredentials(properties);
+    }
+
 }

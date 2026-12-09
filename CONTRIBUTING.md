@@ -13,6 +13,12 @@ To publish the plugin into the local Maven repository run the command `./gradlew
 
 The project has unit tests based on `junit-jupiter` and `mockito`. To run the tests run the command: `./gradlew test`.
 
+## Acceptance tests
+
+The acceptance tests build a sample project (`src/acceptanceTest/test-project`) which resolves its dependencies from the HERE platform,
+so they require valid HERE credentials (provided the same way as for the plugin). To run the tests run the command:
+`./gradlew acceptanceTest`. To run the sample build with another Gradle version add `-PacceptanceGradleVersion=8.5`.
+
 ## Continuous Integration
 
 The CI is run on GitHub, meaning that files in the `.github` folder are used to define the workflows.
@@ -45,6 +51,10 @@ The step increments the current version and pushes a new git tag.
 
 ##### `Deploy Release` step
 This step releases the plugin to the [Maven Central repository](https://repo.maven.apache.org/maven2/com/here/platform/artifact/gradle/gradle-resolver/).
+
+#### `Acceptance Tests` workflow
+Runs the acceptance tests with the minimal supported and the latest Gradle versions, authenticating with both
+OAuth 2.0 access keys (`OLP_CREDENTIALS` secret) and OAuth 2.1 `private_key_jwt` (`OLP_JWK_CREDENTIALS` and `OLP_JWK_PRIVATE_KEY` secrets).
 
 ## Coding Standards
 

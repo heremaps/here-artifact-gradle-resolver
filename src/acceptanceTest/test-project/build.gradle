@@ -1,0 +1,12 @@
+plugins {
+    id 'java'
+    id 'com.here.platform.artifact.gradle'
+}
+
+repositories {
+    here()
+}
+
+dependencies {
+    implementation 'org.sensoris:sensoris-specification_v1_2_2_java:1.1.19'
+}

@@ -32,21 +32,41 @@ java {
 }
 
 dependencies {
-  implementation("com.here.account:here-oauth-client:0.4.25")
+  implementation("com.here.account:here-oauth-client:0.4.37")
   testImplementation(platform('org.junit:junit-bom:5.13.4'))
   testImplementation('org.junit.jupiter:junit-jupiter')
   testRuntimeOnly("org.junit.platform:junit-platform-launcher")
   testImplementation('org.mockito:mockito-core:5.18.0')
 }
 
-test {
+sourceSets {
+  acceptanceTest
+}
+
+configurations {
+  acceptanceTestImplementation.extendsFrom testImplementation
+  acceptanceTestRuntimeOnly.extendsFrom testRuntimeOnly
+}
+
+tasks.withType(Test).configureEach {
   useJUnitPlatform()
   testLogging {
     events "passed", "skipped", "failed"
   }
 }
 
+// runs a real build against the HERE platform, requires HERE credentials
+tasks.register('acceptanceTest', Test) {
+  description = 'Runs acceptance tests against the HERE platform.'
+  group = 'verification'
+  testClassesDirs = sourceSets.acceptanceTest.output.classesDirs
+  classpath = sourceSets.acceptanceTest.runtimeClasspath
+  systemProperty 'acceptanceTest.gradleVersion', findProperty('acceptanceGradleVersion') ?: ''
+  outputs.upToDateWhen { false }
+}
+
 gradlePlugin {
+  testSourceSets(sourceSets.test, sourceSets.acceptanceTest)
   vcsUrl = "https://github.com/heremaps/here-artifact-gradle-resolver"
   website = "https://github.com/heremaps/here-artifact-gradle-resolver"
   plugins {
